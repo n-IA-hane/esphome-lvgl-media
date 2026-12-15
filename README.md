@@ -2,7 +2,9 @@
 
 ![A skeletal engineer pushes a stack of animation frames into a tiny ESP32 display, muttering “FIT, DAMN YOU.”](docs/images/lvgl-media-overview.png)
 
-**Play smooth MJPEG animations on ESPHome displays and leave CPU time for the rest of your device.** Start with the ready-to-play clip below. Standard ESPHome embeds the animation in your firmware, so the display plays it offline.
+**It all started with two skeletons that wouldn’t fit inside an ESP32.**
+
+Whatever you’re trying to bring to life, LVGL Media plays smooth, accelerated MJPEG animations on your ESPHome display while leaving CPU time for the rest of your project. [Try the demo](#play-your-first-mjpeg-clip-with-standard-esphome) with standard ESPHome. Once flashed, it plays offline.
 
 - **ESP32-P4** uses its dedicated JPEG peripheral. A **400×400** clip played at **10 fps** on a Waveshare P4 Touch. Hardware decoding used **94.5% less CPU time per frame** than GIF playback through LGIF in the test below.
 - **ESP32-S3** uses the CPU’s SIMD instructions to convert groups of pixels together. A **360×360** clip averaged **7.95 fps** on a Waveshare S3 LCD V2 with a target of 8 fps.
