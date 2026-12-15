@@ -60,6 +60,8 @@ During the build, ESPHome downloads [orbit.ljp](examples/orbit.ljp) and
 verifies its checksum. After flashing, two lights circle the center of the
 display in a 160×160 loop.
 
+![Orbit preview: two lights circle a play symbol.](docs/images/orbit.gif)
+
 ```yaml
 external_components:
   - source: github://n-IA-hane/esphome-lvgl-media@dev
