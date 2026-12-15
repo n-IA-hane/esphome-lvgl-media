@@ -1,15 +1,15 @@
 # LVGL Media for ESPHome
 
-![n-IA-hane tries to cram a stack of animation frames into a black smart display. Raven watches from the screen, the ESP32 is visible through the side, and he growls “FIT, DAMN YOU.” in Zalgo.](docs/images/lvgl-media-overview.png)
+![A skeletal engineer pushes a stack of animation frames into a tiny ESP32 display, muttering “FIT, DAMN YOU.”](docs/images/lvgl-media-overview.png)
 
 **Play smooth MJPEG animations on ESPHome displays and leave CPU time for the rest of your device.** Give LVGL Media a short MP4. At build time it crops and resizes the video, then packs the frames into firmware. Your display plays them offline.
 
-- **ESP32-P4** uses its dedicated JPEG peripheral. On a Waveshare P4 Touch, Raven ran at **10 fps at 400×400**. Hardware decoding used **94.5% less CPU time per frame** than our previous GIF player in the test below.
-- **ESP32-S3** uses the CPU’s SIMD instructions to convert groups of pixels together. On a Waveshare S3 LCD V2, Raven ran at **7.95 fps at 360×360** with a target of 8 fps.
+- **ESP32-P4** uses its dedicated JPEG peripheral. A **400×400** clip played at **10 fps** on a Waveshare P4 Touch. Hardware decoding used **94.5% less CPU time per frame** than our previous GIF player in the test below.
+- **ESP32-S3** uses the CPU’s SIMD instructions to convert groups of pixels together. A **360×360** clip averaged **7.95 fps** on a Waveshare S3 LCD V2 with a target of 8 fps.
 
 ## How much CPU does a frame cost?
 
-We decoded the same 16 frames of Raven twice on each P4 decoder. The software MJPEG decoder used the most CPU time. The hardware decoder used the least.
+Each P4 decoder processed the same 16 source frames twice at 400×400. The table shows the average cost per frame.
 
 | P4 decoder | CPU per frame | Elapsed per frame | One core at 10 fps¹ |
 | --- | ---: | ---: | ---: |
@@ -66,7 +66,7 @@ MJPEG targets ESP32 with ESP-IDF. ESP32-S3 uses the SIMD block decoder in
 into the LVGL canvas with its hardware peripheral. Both platforms use the same
 clip format. The build includes only the selected formats and omits audio.
 
-### ESP32-P4 and video calls
+### Hardware JPEG decoding on ESP32-P4
 
 Hardware decoding is automatic. A standalone player opens one decoder for
 the application. With the [P4 JPEG video renderer](https://github.com/n-IA-hane/esphome-video-renderer),
@@ -82,9 +82,8 @@ so prepare separate P4 clips for matching shadows and highlights. If a P4
 clip falls back to software, its contrast can look lower until hardware
 decoding resumes.
 
-Sharing the decoder and stopping an animation are separate decisions. For a
-custom interface, call `lvgl.clip_player.stop` when leaving the avatar page
-and `lvgl.clip_player.play` on return. A lazy player releases its canvas and
+To stop background playback, call `lvgl.clip_player.stop` when leaving
+the LVGL page and `lvgl.clip_player.play` on return. A lazy player releases its canvas and
 compressed input buffer on stop. Pause keeps the last image on screen.
 
 ### Crop and position the subject
@@ -144,7 +143,7 @@ Both `file` and `preencoded` accept a local path or an HTTP(S) URL. ESPHome down
 A player needs roughly `width × height × 2` bytes for its RGB565 canvas. A 240×240 canvas takes 115,200 bytes and a 360×360 canvas takes 259,200 bytes, before alignment and LVGL overhead. Reuse a player across states when possible. For several pages, use `lazy: true` with `auto_start: false` to delay allocation until playback. In lazy mode `stop` clears the image and releases the canvas and timer while retaining the source. Hiding or pausing retains the canvas.
 
 On P4, round each canvas dimension up to a multiple of 16 for DMA. A 400×400
-avatar needs 320,000 bytes for the canvas and one staging buffer as large as
+clip needs 320,000 bytes for the canvas and one staging buffer as large as
 the clip's largest compressed JPEG. The player reuses both across frames.
 
 Software decoders share a scratch buffer that grows to the largest decoded format. LGIF uses 16 KiB. MJPEG reserves up to 16 rows of RGB565 plus alignment. Budget separately for the JPEG library, LVGL display buffers, the rest of the application and OTA space. The generation log reports compressed clip sizes. Actual frame rate depends on the processor, display bus and other workloads.
@@ -165,7 +164,7 @@ through missed deadlines. No frames are skipped to catch up.
 
 ### ESP32-S3
 
-On a Waveshare S3 Touch LCD 1.85C Box V2 running a 360×360 Raven animation,
+On a Waveshare S3 Touch LCD 1.85C Box V2 running a 360×360 animation,
 we compared two runs per method, 80 timed frame updates per method. Mean
 decode and copy time went from 27.06 to 22.46 ms. Mean LVGL refresh time
 was 47.04 and 46.82 ms respectively. All 41 frame CRCs matched in separate
@@ -185,7 +184,7 @@ That gives 9.98 and 10.00 fps across 51 intervals. This measures LVGL
 draws on the device. It does not measure optical panel refresh.
 
 For the separate CPU comparison, we replayed the same first 16 frames of
-the 8 fps Raven clip at 400×400 twice per decoder on a Waveshare P4 Touch
+a 400×400 clip encoded at 8 fps twice per decoder on a Waveshare P4 Touch
 (rev. 1.3, 360 MHz). The old LGIF encoder used
 256 colors and tolerance 8. MJPEG used quality 85. Both read compressed data
 from flash and produced RGB565 in PSRAM. Compression and color fidelity differ.
