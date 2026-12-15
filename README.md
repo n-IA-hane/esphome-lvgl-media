@@ -1,12 +1,29 @@
 # LVGL Media for ESPHome
 
-![n-IA-hane forces an oversized stack of animation frames into an ESP32 while Raven watches from the display. "Fit, damn you."](docs/images/lvgl-media-overview.png)
+![n-IA-hane tries to cram a stack of animation frames into a black smart display. Raven watches from the screen, the ESP32 is visible through the side, and he growls “FIT, DAMN YOU.” in Zalgo.](docs/images/lvgl-media-overview.png)
 
-Play a GIF, a short video or a still image in an ESPHome LVGL layout. The build host prepares each clip and embeds it in flash. Playback works offline. An LVGL image holds the current frame while the player decodes the next one into the same canvas.
+**Play smooth MJPEG animations on ESPHome displays and leave CPU time for the rest of your device.** Give LVGL Media a short MP4. At build time it crops and resizes the video, then packs the frames into firmware. Your display plays them offline.
 
-## Add a player
+- **ESP32-P4** uses its dedicated JPEG peripheral. On a Waveshare P4 Touch, Raven ran at **10 fps at 400×400**. Hardware decoding used **94.5% less CPU time per frame** than our previous GIF player in the test below.
+- **ESP32-S3** uses the CPU’s SIMD instructions to convert groups of pixels together. On a Waveshare S3 LCD V2, Raven ran at **7.95 fps at 360×360** with a target of 8 fps.
 
-Start with a working ESPHome display and LVGL configuration. Put `scene.gif` next to the YAML file and merge the widget into the existing layout.
+## How much CPU does a frame cost?
+
+We decoded the same 16 frames of Raven twice on each P4 decoder. The software MJPEG decoder used the most CPU time. The hardware decoder used the least.
+
+| P4 decoder | CPU per frame | Elapsed per frame | One core at 10 fps¹ |
+| --- | ---: | ---: | ---: |
+| **MJPEG hardware** | **1.50 ms** | **3.76 ms** | **1.5%** |
+| Previous GIF player (LGIF) | 27.44 ms | 41.30 ms | 27.4% |
+| MJPEG software | 41.72 ms | 64.13 ms | 41.7% |
+
+¹ Estimated share of one core during continuous playback, using the measured CPU time × 10 frames per second. Elapsed time includes waiting for the decoder. All columns exclude LVGL redraws and display transfers. [How we measured](#how-we-measured).
+
+For small icons where only a few pixels move, try **GIF, animated WebP or APNG**. The LGIF player can update just the changed rectangle.
+
+## Play your first MP4
+
+Start with a working ESPHome display and LVGL layout. Place a constant-rate `scene.mp4` next to your YAML file. Install Pillow, FFmpeg with `-fps_mode` support and `ffprobe` where ESPHome runs. [Preencoded clips](#reuse-a-converted-clip) skip FFmpeg.
 
 ```yaml
 external_components:
@@ -15,9 +32,12 @@ external_components:
 
 lvgl_media:
   - id: scene
-    file: scene.gif
+    file: scene.mp4
+    encoding: mjpeg
     resize: 240x240
     crop: circle
+    fps: 8
+    quality: 85
 
 lvgl:
   widgets:
@@ -28,9 +48,11 @@ lvgl:
         mode: loop
 ```
 
-[The standalone display example](examples/clip.yaml) loads a local checkout. Supply your own GIF, check the board, pins, PSRAM and backlight settings and keep your usual connectivity and recovery configuration on deployed devices. The example only sets up the display.
+For a square screen, set `crop: square`. On the P4, try `resize: 400x400` and `fps: 10` with a source that runs at 10 fps or faster.
 
-The component uses ESPHome's LVGL widget registry. Configuration and source generation were checked with ESPHome 2026.12.0b4. Use Pillow on the build host. For MP4 input also install FFmpeg with `-fps_mode` support and `ffprobe` in the same environment that runs ESPHome, including inside containers.
+For GIF playback, use the [standalone S3 display example](examples/clip.yaml). It loads a local checkout. Supply your own GIF and check the pins and backlight before flashing. The example only sets up the display.
+
+The component uses ESPHome's LVGL widget registry. Configuration and source generation were checked with ESPHome 2026.12.0b4.
 
 ## Choose a format
 
@@ -65,6 +87,7 @@ custom interface, call `lvgl.clip_player.stop` when leaving the avatar page
 and `lvgl.clip_player.play` on return. A lazy player releases its canvas and
 compressed input buffer on stop. Pause keeps the last image on screen.
 
+### Crop and position the subject
 
 ```yaml
 lvgl_media:
@@ -128,7 +151,7 @@ Software decoders share a scratch buffer that grows to the largest decoded forma
 
 ## Frame timing and memory traffic
 
-When LVGL supplies a packed, 16-byte aligned RGB565 canvas, the JPEG decoder
+On the software path, when LVGL supplies a packed, 16-byte aligned RGB565 canvas, the JPEG decoder
 writes complete blocks directly into that canvas. A partial last block or
 a padded or unaligned destination uses the shared scratch buffer. With
 16-row JPEG blocks at 360×360, 22 blocks fit directly. Only the final eight
@@ -138,6 +161,10 @@ The timer accounts for decoding time and small delays in the previous LVGL
 tick. After a long stall it resumes at the current frame instead of rushing
 through missed deadlines. No frames are skipped to catch up.
 
+## How we measured
+
+### ESP32-S3
+
 On a Waveshare S3 Touch LCD 1.85C Box V2 running a 360×360 Raven animation,
 we compared two runs per method, 80 timed frame updates per method. Mean
 decode and copy time went from 27.06 to 22.46 ms. Mean LVGL refresh time
@@ -145,24 +172,27 @@ was 47.04 and 46.82 ms respectively. All 41 frame CRCs matched in separate
 validation passes. These are elapsed times on one device with the display
 awake. They do not measure total CPU utilization, battery life or panel latency.
 
-### P4 decoder comparison
+In two more runs with timer compensation, the 41-frame animation averaged
+125.82 ms between frame updates across 80 intervals. We verified SIMD
+instructions in the firmware’s YUV420 to RGB565 conversion routine.
+We did not measure S3 task CPU time against GIF.
 
-On a Waveshare P4 Touch (rev. 1.3, 360 MHz), we replayed the same first 16
-frames of Raven at 400×400 twice per decoder. The old LGIF encoder used
+### ESP32-P4
+
+With the 10 fps clip, LVGL drew 52 frames in each steady playback cycle.
+The first and last draws were 5,109 and 5,102 ms apart in two runs.
+That gives 9.98 and 10.00 fps across 51 intervals. This measures LVGL
+draws on the device. It does not measure optical panel refresh.
+
+For the separate CPU comparison, we replayed the same first 16 frames of
+the 8 fps Raven clip at 400×400 twice per decoder on a Waveshare P4 Touch
+(rev. 1.3, 360 MHz). The old LGIF encoder used
 256 colors and tolerance 8. MJPEG used quality 85. Both read compressed data
 from flash and produced RGB565 in PSRAM. Compression and color fidelity differ.
 
-| Decoder | Mean CPU time charged to the calling task | Mean elapsed time |
-| --- | ---: | ---: |
-| Previous LVGL GIF player | 27.44 ms | 41.30 ms |
-| MJPEG software | 41.72 ms | 64.13 ms |
-| MJPEG hardware | 1.50 ms | 3.76 ms |
-
 FreeRTOS runtime statistics used the ESP timer. We measured 16 empty iterations
 and subtracted the 15.6 µs mean measurement overhead from task time. Elapsed
-time includes waiting for the peripheral. Both columns exclude LVGL refresh
-and panel transfer. These results apply to the P4 and this particular clip.
-A small GIF with few changed pixels can be much cheaper.
+time includes waiting for the peripheral. These measurements apply to the P4 and this particular clip.
 
 ## Check locally
 
