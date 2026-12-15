@@ -145,6 +145,25 @@ was 47.04 and 46.82 ms respectively. All 41 frame CRCs matched in separate
 validation passes. These are elapsed times on one device with the display
 awake. They do not measure total CPU utilization, battery life or panel latency.
 
+### P4 decoder comparison
+
+On a Waveshare P4 Touch (rev. 1.3, 360 MHz), we replayed the same first 16
+frames of Raven at 400×400 twice per decoder. The old LGIF encoder used
+256 colors and tolerance 8. MJPEG used quality 85. Both read compressed data
+from flash and produced RGB565 in PSRAM. Compression and color fidelity differ.
+
+| Decoder | Mean CPU time charged to the calling task | Mean elapsed time |
+| --- | ---: | ---: |
+| Previous LVGL GIF player | 27.44 ms | 41.30 ms |
+| MJPEG software | 41.72 ms | 64.13 ms |
+| MJPEG hardware | 1.50 ms | 3.76 ms |
+
+FreeRTOS runtime statistics used the ESP timer. We measured 16 empty iterations
+and subtracted the 15.6 µs mean measurement overhead from task time. Elapsed
+time includes waiting for the peripheral. Both columns exclude LVGL refresh
+and panel transfer. These results apply to the P4 and this particular clip.
+A small GIF with few changed pixels can be much cheaper.
+
 ## Check locally
 
 Run `python tests/check_media.py` with ESPHome, Pillow and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop, frame scheduling and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.
