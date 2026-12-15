@@ -109,7 +109,14 @@ def _video(path, size, fps, tail, blend, crop):
     return [images[i] for i in ids]
 
 
-def pack(images, fps, quality, reverse):
+# The P4 DMA2D BT.601 matrix expands video levels to full RGB. Scale once
+# before compression so shadow and highlight detail survives that expansion.
+_VIDEO_LEVELS = [16 + (219 * x + 127) // 255 for x in range(256)] + [
+    16 + (224 * x + 127) // 255 for x in range(256)
+] * 2
+
+
+def pack(images, fps, quality, reverse, *, p4_video_range=False):
     w, h = images[0].size
     n = len(images)
     ids = list(range(n))
@@ -122,6 +129,8 @@ def pack(images, fps, quality, reverse):
     offsets = []
     body = bytearray()
     for im in images:
+        if p4_video_range:
+            im = im.convert("YCbCr").point(_VIDEO_LEVELS)
         buf = io.BytesIO()
         im.save(
             buf,
@@ -141,13 +150,27 @@ def pack(images, fps, quality, reverse):
     return bytes(data + body)
 
 
-def convert(path, size, fps, quality, tail, blend, reverse, cache, crop=None):
+def convert(
+    path,
+    size,
+    fps,
+    quality,
+    tail,
+    blend,
+    reverse,
+    cache,
+    crop=None,
+    *,
+    p4_video_range=False,
+):
     path = Path(path).resolve()
     if size is None or min(size) < 8 or max(size) > 512 or any(x % 8 for x in size):
         raise ValueError("MJPEG requires resize with dimensions 8..512 divisible by 8")
     with path.open("rb") as fp:
         source = hashlib.file_digest(fp, "sha256").hexdigest()
     opts = ("LJP1.2", pillow_version, source, size, fps, quality, tail, blend, reverse)
+    if p4_video_range:
+        opts += ("p4-bt601-video-v1",)
     if crop is not None:
         opts += ("crop-v1", tuple(sorted(crop.items())))
     cache = cache / (hashlib.sha256(repr(opts).encode()).hexdigest() + ".bin")
@@ -166,7 +189,7 @@ def convert(path, size, fps, quality, tail, blend, reverse, cache, crop=None):
                     "MJPEG input must be a constant-rate MP4 or a still image"
                 )
             images = [fit(im.convert("RGB"), size, crop)]
-    b = pack(images, fps, quality, reverse)
+    b = pack(images, fps, quality, reverse, p4_video_range=p4_video_range)
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_bytes(b)
     _, _, _, w, h, total, n = HEADER.unpack_from(b)

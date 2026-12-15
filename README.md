@@ -53,6 +53,13 @@ from preparation until the receive worker releases its last frame. Older
 renderers without sharing support, an unavailable decoder, unsupported JPEG
 sampling or a failed hardware transaction select the software path.
 
+For MJPEG `file` inputs the build converts P4 frames to BT.601 video levels
+before JPEG compression. The P4 display engine expands that range during
+decode. S3 retains full range. A `preencoded` clip is embedded unchanged,
+so prepare separate P4 clips for matching shadows and highlights. If a P4
+clip falls back to software, its contrast can look lower until hardware
+decoding resumes.
+
 Sharing the decoder and stopping an animation are separate decisions. For a
 custom interface, call `lvgl.clip_player.stop` when leaving the avatar page
 and `lvgl.clip_player.play` on return. A lazy player releases its canvas and

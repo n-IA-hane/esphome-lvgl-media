@@ -1,6 +1,7 @@
 """Generate fixtures locally and check the production codecs and ESPHome integration."""
 
 import hashlib
+import io
 import os
 from pathlib import Path
 import struct
@@ -172,6 +173,18 @@ def check_streams(directory):
         directory / "scene.gif", save_all=True, append_images=frames[1:], duration=100
     )
     lgif = encoder.encode(frames, [100] * 4, ping_pong=True).data
+    # Both targets may share the same source and conversion cache.
+    still = directory / "levels.png"
+    levels = Image.new("RGB", (64, 64), "black")
+    levels.paste("white", (32, 0, 64, 64))
+    levels.save(still)
+    for p4, bounds in [(False, (0, 255)), (True, (16, 235)), (False, (0, 255))]:
+        clip = mjpeg.convert(
+            still, (64, 64), 8, 95, [], 0, False, directory, p4_video_range=p4
+        )
+        offset = struct.unpack_from("<I", clip.data, 14)[0]
+        with Image.open(io.BytesIO(clip.data[offset + 4 :])) as image:
+            assert image.convert("L").getextrema() == bounds
     jpeg = mjpeg.pack(frames, 8, 75, True)
     (directory / "scene.ljp").write_bytes(jpeg)
     for data, encoding in [(lgif, "lgif"), (jpeg, "mjpeg")]:

@@ -274,6 +274,8 @@ def _convert(config, ping_pong: bool) -> encoder.Animation:
             raise cv.Invalid("preencoded clip lacks ping-pong entries")
         return clip
     if config["encoding"] == "mjpeg":
+        from esphome.components.esp32 import VARIANT_ESP32P4, get_esp32_variant
+
         from . import mjpeg
 
         try:
@@ -286,6 +288,7 @@ def _convert(config, ping_pong: bool) -> encoder.Animation:
                 config["blend_frames"],
                 ping_pong,
                 Path(CORE.data_dir) / DOMAIN / "converted",
+                p4_video_range=get_esp32_variant() == VARIANT_ESP32P4,
                 crop=config.get("crop"),
             )
         except (
