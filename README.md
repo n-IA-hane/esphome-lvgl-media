@@ -1,6 +1,6 @@
 # LVGL Media for ESPHome
 
-![A skeletal engineer pushes a stack of animation frames into a tiny ESP32 display, muttering “FIT, DAMN YOU.”](docs/images/lvgl-media-overview.png)
+![A skeletal engineer pushes a stack of animation frames into an ESP32 display as the portrait glitches into view, muttering “FIT, DAMN YOU.”](docs/images/lvgl-media-overview.png)
 
 **It all started with two skeletons that wouldn’t fit inside an ESP32.**
 
