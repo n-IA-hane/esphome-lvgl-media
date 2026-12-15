@@ -81,6 +81,25 @@ def check_decoder(directory, frames, clip):
     assert output == expected * 2
 
 
+def check_timing(directory):
+    exe = directory / "frame_timing"
+    subprocess.run(
+        [
+            "c++",
+            "-std=c++17",
+            "-Wall",
+            "-Werror",
+            "-I",
+            ROOT / "components/lvgl_media",
+            ROOT / "tests/frame_timing.cpp",
+            "-o",
+            exe,
+        ],
+        check=True,
+    )
+    subprocess.run([exe], check=True)
+
+
 def check_mjpeg_blocks(directory):
     """Optionally point ESP_NEW_JPEG_INCLUDE at esp_new_jpeg/include."""
     include = directory / "esphome/core"
@@ -194,6 +213,7 @@ def check_codegen(directory):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
+        check_timing(directory)
         check_geometry(directory)
         check_streams(directory)
         check_mjpeg_blocks(directory)

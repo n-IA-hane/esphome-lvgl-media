@@ -1,4 +1,5 @@
 #include "clip_player.h"
+#include "clip_timing.h"
 
 #ifdef USE_LVGL
 
@@ -146,16 +147,18 @@ void ClipPlayer::restart() {
   if (this->decoder_.is_open() && ((this->frame_valid_ && this->entry_ == 0) || this->show_(0))) this->schedule_(0);
 }
 
-void ClipPlayer::schedule_(uint16_t entry, uint32_t elapsed) {
+void ClipPlayer::schedule_(uint16_t entry, uint32_t elapsed, uint32_t late) {
   auto period = static_cast<uint32_t>(this->decoder_.delay_ms(entry) / this->speed_);
   // Rests are plain times chosen by the user, so the speed does not stretch them.
   if (entry == 0 && this->cycles_ != 0) period += this->start_delay_;
   if (entry == this->decoder_.forward_frames() - 1) period += this->end_delay_;
-  lv_timer_set_period(this->timer_, period <= elapsed ? 1 : period - elapsed);
+  const auto wait = frame_wait_ms(period, elapsed, late);
+  lv_timer_set_period(this->timer_, wait);
   // A single picture has nothing to step to, so its timer never needs to run.
   if (this->playing_ && this->decoder_.total_frames() > 1) {
     lv_timer_resume(this->timer_);
     lv_timer_reset(this->timer_);
+    this->next_tick_ = lv_tick_get() + wait;
   } else {
     lv_timer_pause(this->timer_);
   }
@@ -203,9 +206,10 @@ void ClipPlayer::tick_() {
   }
   const uint16_t last = (ping_pong || walking_back) ? this->decoder_.total_frames() - 1 : forward - 1;
 
-  const uint32_t started = micros();
+  const uint32_t started = lv_tick_get();
+  const uint32_t late = started - this->next_tick_;
   if (this->entry_ < last) {
-    if (this->show_(this->entry_ + 1)) this->schedule_(this->entry_, (micros() - started) / 1000);
+    if (this->show_(this->entry_ + 1)) this->schedule_(this->entry_, lv_tick_get() - started, late);
     return;
   }
 
@@ -220,7 +224,7 @@ void ClipPlayer::tick_() {
     lv_obj_send_event(this->obj, LV_EVENT_READY, nullptr);
     return;
   }
-  if (this->show_(0)) this->schedule_(0, (micros() - started) / 1000);
+  if (this->show_(0)) this->schedule_(0, lv_tick_get() - started, late);
 }
 
 }  // namespace esphome::lvgl_media

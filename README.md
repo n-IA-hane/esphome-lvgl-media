@@ -95,6 +95,25 @@ A player needs roughly `width × height × 2` bytes for its RGB565 canvas. A 240
 
 Players share a scratch buffer that grows to the largest decoded format. LGIF uses 16 KiB. MJPEG reserves up to 16 rows of RGB565 plus alignment. Budget separately for the JPEG library, LVGL display buffers, the rest of the application and OTA space. The generation log reports compressed clip sizes. Actual frame rate depends on the processor, display bus and other workloads.
 
+## Frame timing and memory traffic
+
+When LVGL supplies a packed, 16-byte aligned RGB565 canvas, the JPEG decoder
+writes complete blocks directly into that canvas. A partial last block or
+a padded or unaligned destination uses the shared scratch buffer. With
+16-row JPEG blocks at 360×360, 22 blocks fit directly. Only the final eight
+rows need a copy. At 240×240 all 15 blocks fit.
+
+The timer accounts for decoding time and small delays in the previous LVGL
+tick. After a long stall it resumes at the current frame instead of rushing
+through missed deadlines. No frames are skipped to catch up.
+
+On a Waveshare S3 Touch LCD 1.85C Box V2 running a 360×360 Raven animation,
+we compared two runs per method, 80 timed frame updates per method. Mean
+decode and copy time went from 27.06 to 22.46 ms. Mean LVGL refresh time
+was 47.04 and 46.82 ms respectively. All 41 frame CRCs matched in separate
+validation passes. These are elapsed times on one device with the display
+awake. They do not measure total CPU utilization, battery life or panel latency.
+
 ## Check locally
 
-Run `python tests/check_media.py` with ESPHome, Pillow and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.
+Run `python tests/check_media.py` with ESPHome, Pillow and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop, frame scheduling and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.

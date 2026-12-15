@@ -59,7 +59,7 @@ class ClipPlayer : public lvgl::LvCompound {
   static void delete_cb(lv_event_t *event);
   void tick_();
   bool show_(uint16_t entry);
-  void schedule_(uint16_t entry, uint32_t elapsed = 0);
+  void schedule_(uint16_t entry, uint32_t elapsed = 0, uint32_t late = 0);
   void release_();
 
   const MediaClip *src_{nullptr};
@@ -67,6 +67,7 @@ class ClipPlayer : public lvgl::LvCompound {
   lv_draw_buf_t *canvas_{nullptr};
   lv_timer_t *timer_{nullptr};
   float speed_{1.0f};
+  uint32_t next_tick_{0};
   uint32_t start_delay_{0};
   uint32_t end_delay_{0};
   uint16_t entry_{0};
