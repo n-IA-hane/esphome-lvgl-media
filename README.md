@@ -2,7 +2,7 @@
 
 ![A skeletal engineer pushes a stack of animation frames into a tiny ESP32 display, muttering “FIT, DAMN YOU.”](docs/images/lvgl-media-overview.png)
 
-**Play smooth MJPEG animations on ESPHome displays and leave CPU time for the rest of your device.** Give LVGL Media a short MP4. At build time it crops and resizes the video, then packs the frames into firmware. Your display plays them offline.
+**Play smooth MJPEG animations on ESPHome displays and leave CPU time for the rest of your device.** Start with the ready-to-play clip below. Standard ESPHome embeds the animation in your firmware, so the display plays it offline.
 
 - **ESP32-P4** uses its dedicated JPEG peripheral. A **400×400** clip played at **10 fps** on a Waveshare P4 Touch. Hardware decoding used **94.5% less CPU time per frame** than GIF playback through LGIF in the test below.
 - **ESP32-S3** uses the CPU’s SIMD instructions to convert groups of pixels together. A **360×360** clip averaged **7.95 fps** on a Waveshare S3 LCD V2 with a target of 8 fps.
@@ -51,9 +51,17 @@ MJPEG used **90.4% less flash** than the separate RGB565 images here.
 The sizes cover image data, including clip headers and indexes, and exclude
 player code. Actual savings depend on the artwork and compression settings.
 
-## Play your first MP4
+## Play your first MJPEG clip with standard ESPHome
 
-Start with a working ESPHome display and LVGL layout. Place a constant-rate `scene.mp4` next to your YAML file. Install Pillow, FFmpeg with `-fps_mode` support and `ffprobe` where ESPHome runs. [Preencoded clips](#reuse-a-converted-clip) skip FFmpeg.
+Use this YAML in **ESPHome Device Builder in Home Assistant** or with the
+ESPHome CLI. Start with an ESP32-S3 or ESP32-P4 running ESP-IDF and a working
+LVGL display. No extra software or local media files are needed.
+
+Merge the following into your configuration. If you already have an
+`lvgl:` section, add the `clip_player` widget to an existing page.
+During the build, ESPHome downloads [orbit.ljp](examples/orbit.ljp) and
+verifies its checksum. After flashing, two lights circle the center of the
+display in a 160×160 loop.
 
 ```yaml
 external_components:
@@ -62,12 +70,9 @@ external_components:
 
 lvgl_media:
   - id: scene
-    file: scene.mp4
+    preencoded: https://raw.githubusercontent.com/n-IA-hane/esphome-lvgl-media/dev/examples/orbit.ljp
     encoding: mjpeg
-    resize: 240x240
-    crop: circle
-    fps: 8
-    quality: 85
+    sha256: "a8ef6aaacb67762ac085875683123a6a9fde5712a7294bcb271820593fb229ae"
 
 lvgl:
   widgets:
@@ -78,11 +83,28 @@ lvgl:
         mode: loop
 ```
 
-For a square screen, set `crop: square`. On the P4, try `resize: 400x400` and `fps: 10` with a source that runs at 10 fps or faster.
+## Bring your own animation
 
-For GIF playback, use the [standalone S3 display example](examples/clip.yaml). It loads a local checkout. Supply your own GIF and check the pins and backlight before flashing. The example only sets up the display.
+| What you have | What to use | Extra build tools |
+| --- | --- | --- |
+| A ready-made `.ljp` or `.lgif` clip | [`preencoded`](#reuse-a-converted-clip) with the matching encoding | None |
+| A GIF, animated WebP, APNG or still image | `file` | None |
+| A sequence of PNG files | `frames` and `frame_duration` | None |
+| An MP4 to convert during the build | [`file` with `encoding: mjpeg`](#convert-an-mp4-during-the-build) | FFmpeg and ffprobe |
 
-The component uses ESPHome's LVGL widget registry. Configuration and source generation were checked with ESPHome 2026.12.0b4.
+For a GIF, place `scene.gif` next to your device YAML and replace just the
+`lvgl_media:` section above. The widget stays the same.
+
+```yaml
+lvgl_media:
+  - id: scene
+    file: scene.gif
+    resize: 160x160
+    crop: circle
+```
+
+The [standalone S3 display example](examples/clip.yaml) loads a local checkout.
+Check the pins and backlight settings before flashing it.
 
 ## Choose a format
 
@@ -116,7 +138,16 @@ To stop background playback, call `lvgl.clip_player.stop` when leaving
 the LVGL page and `lvgl.clip_player.play` on return. A lazy player releases its canvas and
 compressed input buffer on stop. Pause keeps the last image on screen.
 
-### Crop and position the subject
+## Convert an MP4 during the build
+
+Only direct MP4 input requires **FFmpeg** with `-fps_mode` support and
+**ffprobe**. They run on the computer or inside the container that builds
+your firmware. If your build environment lacks these tools, use a
+[preencoded clip](#reuse-a-converted-clip) or a GIF instead.
+
+Place a constant-frame-rate `scene.mp4` next to your YAML and replace the
+`lvgl_media:` section of the first example. This crops the video for a
+round display.
 
 ```yaml
 lvgl_media:
@@ -137,6 +168,8 @@ lvgl_media:
 - `crop` requires `resize`. The expanded form accepts `zoom` from 1 to 16. The center defaults to 50% on both axes and the crop stays within the source.
 - MJPEG requires both sides to be multiples of 8 between 8 and 512. The default is 8 fps and quality 75. Use 1 to 60 fps up to the source frame rate and quality 1 to 100. For MP4, `return_frames` appends a list of zero-based source frame indices before sampling. `blend_frames` blends the last part of the original video toward its first frame.
 - LGIF keeps source timing by default. `fps` limits the frame rate while retaining long holds. For still sequences use `frames: [first.png, second.png]` and `frame_duration: 125ms` in place of `file`. `frame_duration` also overrides animated image timing. Palette controls include `colors` (2 to 256), `dither`, `background_color`, `dark_cleanup` and `tolerance` (0 to 64 per channel). Use `palette_files` to derive a shared palette for equal-sized stills without dithering.
+
+For a square screen, set `crop: square`. On the P4, try `resize: 400x400` and `fps: 10` with a source that runs at 10 fps or faster.
 
 ## Reuse a converted clip
 
@@ -227,4 +260,4 @@ time includes waiting for the peripheral. These measurements apply to the P4 and
 
 ## Check locally
 
-Run `python tests/check_media.py` with ESPHome, Pillow and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop, frame scheduling and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.
+We checked source generation with ESPHome 2026.12.0b4, which includes Pillow. To run the developer tests, use `python tests/check_media.py` with ESPHome and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop, frame scheduling and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.
