@@ -71,6 +71,7 @@ lvgl_media:
   - id: scene
     preencoded: https://raw.githubusercontent.com/n-IA-hane/esphome-lvgl-media/dev/examples/orbit.ljp
     encoding: mjpeg
+    # Optional. Verify that the downloaded clip matches this exact file.
     sha256: "a8ef6aaacb67762ac085875683123a6a9fde5712a7294bcb271820593fb229ae"
 
 lvgl:
@@ -181,7 +182,7 @@ lvgl_media:
     encoding: mjpeg
 ```
 
-Both `file` and `preencoded` accept a local path or an HTTP(S) URL. ESPHome downloads remote files into its build cache. Prefer trusted HTTPS sources pinned to a revision and set `sha256` to the quoted 64-character hexadecimal digest of the input file. A mismatch fails configuration. Use a URL ending in `.mp4` before the query string for video conversion. An LJP1 clip is a component-specific stream, so ordinary MP4 or MJPEG files belong in the conversion workflow.
+Both `file` and `preencoded` accept a local path or an HTTP(S) URL. ESPHome downloads remote files into its build cache. Prefer trusted HTTPS sources pinned to a revision. The optional `sha256` field accepts the file’s 64-character hexadecimal digest in quotes. If supplied, a mismatch stops configuration. Use a URL ending in `.mp4` before the query string for video conversion. An LJP1 clip is a component-specific stream, so ordinary MP4 or MJPEG files belong in the conversion workflow.
 
 ## Control playback
 
