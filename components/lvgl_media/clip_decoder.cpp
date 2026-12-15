@@ -61,31 +61,43 @@ uint16_t ClipDecoder::delay_ms(uint16_t entry) const {
   return read16(this->data_ + HEADER_SIZE + TABLE_ENTRY_SIZE * entry + 4);
 }
 
-bool ClipDecoder::paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const {
-  if (!this->is_open() || entry >= this->total_frames_) return false;
+const uint8_t *ClipDecoder::frame_(uint16_t entry) const {
+  if (!this->is_open() || entry >= this->total_frames_) return nullptr;
   uint32_t offset = read32(this->data_ + HEADER_SIZE + TABLE_ENTRY_SIZE * entry);
   if (offset < HEADER_SIZE + TABLE_ENTRY_SIZE * this->total_frames_ || offset > this->size_ ||
       this->size_ - offset < FRAME_HEADER_SIZE)
-    return false;
-  const uint8_t *p = this->data_ + offset;
-  if (!canvas || !scratch || stride < 2u * width_ || stride > SIZE_MAX / height_) return false;
+    return nullptr;
+  return this->data_ + offset;
+}
+
+bool ClipDecoder::paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const {
+  if (!this->is_open() || !canvas || !scratch || stride < 2u * width_ || stride > SIZE_MAX / height_) return false;
 #ifdef USE_LVGL_MEDIA_MJPEG
-  if (this->data_[1] == 'J') return paint_mjpeg_(p, offset, canvas, stride, scratch);
+  if (is_mjpeg()) return paint_mjpeg_(entry, canvas, stride, scratch);
 #endif
 #ifdef USE_LVGL_MEDIA_LGIF
-  return paint_lgif_(p, offset, canvas, stride, scratch);
+  const auto *p = frame_(entry);
+  return p && paint_lgif_(p, p - data_, canvas, stride, scratch);
 #else
   return false;
 #endif
 }
 
 #ifdef USE_LVGL_MEDIA_MJPEG
-bool ClipDecoder::paint_mjpeg_(const uint8_t *p, size_t offset, uint8_t *canvas, size_t stride,
-                               uint8_t *scratch) const {
-  const uint32_t length = read32(p);
-  if (!canvas || !scratch || length < 4 || length > this->size_ - offset - 4 || length > 0x7fffffff ||
-      stride < 2u * width_ || p[4] != 0xff || p[5] != 0xd8 || p[length + 2] != 0xff || p[length + 3] != 0xd9)
-    return false;
+const uint8_t *ClipDecoder::jpeg_frame(uint16_t entry, uint32_t &length) const {
+  const auto *p = frame_(entry);
+  if (!p || !is_mjpeg()) return nullptr;
+  length = read32(p);
+  if (length < 4 || length > this->size_ - (p - data_) - 4 || length > 0x7fffffff ||
+      p[4] != 0xff || p[5] != 0xd8 || p[length + 2] != 0xff || p[length + 3] != 0xd9)
+    return nullptr;
+  return p + 4;
+}
+
+bool ClipDecoder::paint_mjpeg_(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const {
+  uint32_t length;
+  const auto *jpeg = jpeg_frame(entry, length);
+  if (!jpeg) return false;
   jpeg_dec_config_t cfg{};
   cfg.output_type = JPEG_PIXEL_FORMAT_RGB565_LE;
   cfg.block_enable = true;
@@ -96,7 +108,7 @@ bool ClipDecoder::paint_mjpeg_(const uint8_t *p, size_t offset, uint8_t *canvas,
     ~Close() { jpeg_dec_close(h); }
   } close{handle};
   jpeg_dec_io_t io{};
-  io.inbuf = const_cast<uint8_t *>(p + 4);
+  io.inbuf = const_cast<uint8_t *>(jpeg);
   io.inbuf_len = static_cast<int>(length);
   jpeg_dec_header_info_t header{};
   int capacity = 0, blocks = 0;

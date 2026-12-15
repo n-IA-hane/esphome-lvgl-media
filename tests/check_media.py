@@ -130,6 +130,39 @@ def check_mjpeg_blocks(directory):
     subprocess.run([exe], check=True)
 
 
+def check_p4_jpeg(directory):
+    code = ROOT / "components/lvgl_media"
+    exe = directory / "p4_jpeg"
+    renderer = "-DUSE_P4_VIDEO_RENDERER_JPEG"
+    shared = "-DUSE_P4_VIDEO_RENDERER_SHARED_JPEG"
+    for flags in ([], [renderer], [renderer, shared]):
+        subprocess.run(
+            [
+                "c++",
+                "-std=c++17",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-ffunction-sections",
+                "-Wl,--gc-sections",
+                "-DUSE_ESP_IDF",
+                "-DUSE_ESP32_VARIANT_ESP32P4",
+                "-DUSE_LVGL_MEDIA_MJPEG",
+                *flags,
+                f"-I{directory}",
+                f"-I{code}",
+                f"-I{ROOT / 'tests/mock'}",
+                code / "clip_decoder.cpp",
+                code / "p4_jpeg.cpp",
+                ROOT / "tests/p4_jpeg.cpp",
+                "-o",
+                exe,
+            ],
+            check=True,
+        )
+        subprocess.run([exe], check=True)
+
+
 def check_streams(directory):
     frames = [Image.new("RGB", (64, 64), "red") for _ in range(4)]
     frames[1].paste("blue", (6, 7, 9, 10))
@@ -217,5 +250,6 @@ if __name__ == "__main__":
         check_geometry(directory)
         check_streams(directory)
         check_mjpeg_blocks(directory)
+        check_p4_jpeg(directory)
         check_codegen(directory)
     print("All checks passed.")

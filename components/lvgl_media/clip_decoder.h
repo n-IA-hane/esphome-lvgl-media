@@ -42,12 +42,19 @@ class ClipDecoder {
   // must hold scratch_size() bytes. Returns false on corrupt data.
   bool paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const;
 
+#ifdef USE_LVGL_MEDIA_MJPEG
+  const uint8_t *data() const { return this->data_; }
+  bool is_mjpeg() const { return this->data_ && this->data_[1] == 'J'; }
+  const uint8_t *jpeg_frame(uint16_t entry, uint32_t &length) const;
+#endif
+
  protected:
+  const uint8_t *frame_(uint16_t entry) const;
 #ifdef USE_LVGL_MEDIA_LGIF
   bool paint_lgif_(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *) const;
 #endif
 #ifdef USE_LVGL_MEDIA_MJPEG
-  bool paint_mjpeg_(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *) const;
+  bool paint_mjpeg_(uint16_t, uint8_t *, size_t, uint8_t *) const;
 #endif
   const uint8_t *data_{nullptr};
   size_t size_{0};

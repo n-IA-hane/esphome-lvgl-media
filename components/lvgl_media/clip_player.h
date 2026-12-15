@@ -6,6 +6,7 @@
 
 #include "esphome/components/lvgl/lvgl_esphome.h"
 #include "clip_decoder.h"
+#include "p4_jpeg.h"
 
 namespace esphome::lvgl_media {
 
@@ -64,6 +65,9 @@ class ClipPlayer : public lvgl::LvCompound {
 
   const MediaClip *src_{nullptr};
   ClipDecoder decoder_;
+#ifdef USE_LVGL_MEDIA_P4_JPEG
+  P4Jpeg jpeg_;
+#endif
   lv_draw_buf_t *canvas_{nullptr};
   lv_timer_t *timer_{nullptr};
   float speed_{1.0f};

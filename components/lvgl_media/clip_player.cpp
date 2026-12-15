@@ -54,7 +54,12 @@ void ClipPlayer::release_() {
   }
   if (this->canvas_ != nullptr) {
     lv_image_cache_drop(this->canvas_);
-    lv_draw_buf_destroy(this->canvas_);
+#ifdef USE_LVGL_MEDIA_P4_JPEG
+    if (this->jpeg_.owns(this->canvas_))
+      this->jpeg_.release();
+    else
+#endif
+      lv_draw_buf_destroy(this->canvas_);
     this->canvas_ = nullptr;
   }
 }
@@ -74,12 +79,21 @@ void ClipPlayer::set_src(const MediaClip *animation) {
 
   // Pause any old timer before changing source or releasing the canvas.
   if (this->timer_ != nullptr) lv_timer_pause(this->timer_);
-  if (this->canvas_ == nullptr || next.width() != this->decoder_.width() || next.height() != this->decoder_.height()) {
+  if (this->canvas_ == nullptr ||
+#ifdef USE_LVGL_MEDIA_P4_JPEG
+      (next.is_mjpeg() && animation->data != this->decoder_.data()) ||
+      next.is_mjpeg() != this->decoder_.is_mjpeg() ||
+#endif
+      next.width() != this->decoder_.width() || next.height() != this->decoder_.height()) {
     if (this->canvas_ != nullptr) {
       lv_image_set_src(this->obj, nullptr);
       this->release_();
     }
-    this->canvas_ = lv_draw_buf_create(next.width(), next.height(), LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+#ifdef USE_LVGL_MEDIA_P4_JPEG
+    this->canvas_ = this->jpeg_.create(next);
+    if (!this->canvas_)
+#endif
+      this->canvas_ = lv_draw_buf_create(next.width(), next.height(), LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
     if (this->canvas_ == nullptr) {
       ESP_LOGE(TAG, "No memory for a %ux%u animation", next.width(), next.height());
       this->playing_ = false;
@@ -166,17 +180,23 @@ void ClipPlayer::schedule_(uint16_t entry, uint32_t elapsed, uint32_t late) {
 
 bool ClipPlayer::show_(uint16_t entry) {
   this->frame_valid_ = false;
-  uint8_t *tables = scratch(this->decoder_.scratch_size());
-  if (tables == nullptr || this->canvas_ == nullptr) {
-    ESP_LOGE(TAG, "No memory for the decoder");
-    this->pause();
-    return false;
-  }
+  if (!this->canvas_) return false;
   const uint32_t start = micros();
-  if (!this->decoder_.paint(entry, this->canvas_->data, this->canvas_->header.stride, tables)) {
-    ESP_LOGE(TAG, "Frame %u is damaged; stopping", entry);
-    this->pause();
-    return false;
+#ifdef USE_LVGL_MEDIA_P4_JPEG
+  if (!this->jpeg_.owns(this->canvas_) || !this->jpeg_.paint(this->decoder_, entry))
+#endif
+  {
+    uint8_t *tables = scratch(this->decoder_.scratch_size());
+    if (tables == nullptr) {
+      ESP_LOGE(TAG, "No memory for the decoder");
+      this->pause();
+      return false;
+    }
+    if (!this->decoder_.paint(entry, this->canvas_->data, this->canvas_->header.stride, tables)) {
+      ESP_LOGE(TAG, "Frame %u is damaged; stopping", entry);
+      this->pause();
+      return false;
+    }
   }
   ESP_LOGV(TAG, "Frame %u painted in %u us", entry, static_cast<unsigned>(micros() - start));
   this->entry_ = entry;
