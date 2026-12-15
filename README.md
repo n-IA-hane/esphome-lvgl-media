@@ -4,22 +4,52 @@
 
 **Play smooth MJPEG animations on ESPHome displays and leave CPU time for the rest of your device.** Give LVGL Media a short MP4. At build time it crops and resizes the video, then packs the frames into firmware. Your display plays them offline.
 
-- **ESP32-P4** uses its dedicated JPEG peripheral. A **400×400** clip played at **10 fps** on a Waveshare P4 Touch. Hardware decoding used **94.5% less CPU time per frame** than our previous GIF player in the test below.
+- **ESP32-P4** uses its dedicated JPEG peripheral. A **400×400** clip played at **10 fps** on a Waveshare P4 Touch. Hardware decoding used **94.5% less CPU time per frame** than GIF playback through LGIF in the test below.
 - **ESP32-S3** uses the CPU’s SIMD instructions to convert groups of pixels together. A **360×360** clip averaged **7.95 fps** on a Waveshare S3 LCD V2 with a target of 8 fps.
 
-## How much CPU does a frame cost?
+## How much CPU and flash does playback use?
 
-Each P4 decoder processed the same 16 source frames twice at 400×400. The table shows the average cost per frame.
+LVGL Media supports two playback formats. **MJPEG** works well for detailed
+animation with movement across the frame. **LGIF** is the default for GIF,
+animated WebP, APNG and PNG sequences. It stores a color palette and can
+update just the rectangle that changed, which makes it useful for small
+animated icons.
 
-| P4 decoder | CPU per frame | Elapsed per frame | One core at 10 fps¹ |
+### CPU time on ESP32-P4
+
+We decoded the same 16 source frames twice per decoder at 400×400.
+
+| Playback | CPU per frame | Elapsed per frame | One core at 10 fps¹ |
 | --- | ---: | ---: | ---: |
 | **MJPEG hardware** | **1.50 ms** | **3.76 ms** | **1.5%** |
-| Previous GIF player (LGIF) | 27.44 ms | 41.30 ms | 27.4% |
+| GIF via LGIF | 27.44 ms | 41.30 ms | 27.4% |
 | MJPEG software | 41.72 ms | 64.13 ms | 41.7% |
 
 ¹ Estimated share of one core during continuous playback, using the measured CPU time × 10 frames per second. Elapsed time includes waiting for the decoder. All columns exclude LVGL redraws and display transfers. [How we measured](#how-we-measured).
 
-For small icons where only a few pixels move, try **GIF, animated WebP or APNG**. The LGIF player can update just the changed rectangle.
+At 10 fps, hardware MJPEG would free about **259 ms of CPU time every
+second** compared with LGIF on this clip. That leaves more time for touch
+input, audio and other tasks. On battery-powered devices, longer idle
+periods can also save energy if the CPU enters a low-power state. We
+did not measure power draw. Battery life also depends on the display, radio
+and other active hardware.
+
+### Flash for the same 16 frames
+
+| How the frames are stored | Image data in firmware |
+| --- | ---: |
+| Separate PNG files converted to opaque RGB565 by ESPHome | 5,120,000 bytes |
+| LGIF | 873,761 bytes |
+| **MJPEG** | **490,402 bytes** |
+
+For separate ESPHome images, each 400×400 PNG becomes 320,000 bytes of
+ready-to-draw pixels at build time. The device skips PNG decoding and LVGL
+still draws each frame. We did not time that drawing step. Pass the same
+PNG files to LVGL Media with `frames` to pack them into one LGIF clip.
+
+MJPEG used **90.4% less flash** than the separate RGB565 images here.
+The sizes cover image data, including clip headers and indexes, and exclude
+player code. Actual savings depend on the artwork and compression settings.
 
 ## Play your first MP4
 
@@ -185,9 +215,11 @@ draws on the device. It does not measure optical panel refresh.
 
 For the separate CPU comparison, we replayed the same first 16 frames of
 a 400×400 clip encoded at 8 fps twice per decoder on a Waveshare P4 Touch
-(rev. 1.3, 360 MHz). The old LGIF encoder used
-256 colors and tolerance 8. MJPEG used quality 85. Both read compressed data
-from flash and produced RGB565 in PSRAM. Compression and color fidelity differ.
+(rev. 1.3, 360 MHz). The LGIF timing comes from the standalone
+[`lvgl_gif` decoder](https://github.com/n-IA-hane/esphome-lvgl-gif). We verified
+that LVGL Media encoded the same frames into a byte-identical LGIF clip using
+256 colors and tolerance 8. MJPEG used quality 85. Both decoders produced
+RGB565 in PSRAM. Compression and color fidelity differ.
 
 FreeRTOS runtime statistics used the ESP timer. We measured 16 empty iterations
 and subtracted the 15.6 µs mean measurement overhead from task time. Elapsed
