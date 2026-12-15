@@ -1,6 +1,7 @@
 """Generate fixtures locally and check the production codecs and ESPHome integration."""
 
 import hashlib
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -78,6 +79,36 @@ def check_decoder(directory, frames, clip):
                 struct.pack("<H", ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))
             )
     assert output == expected * 2
+
+
+def check_mjpeg_blocks(directory):
+    """Optionally point ESP_NEW_JPEG_INCLUDE at esp_new_jpeg/include."""
+    include = directory / "esphome/core"
+    include.mkdir(parents=True, exist_ok=True)
+    (include / "defines.h").touch()
+    code = ROOT / "components/lvgl_media"
+    jpeg = os.environ.get("ESP_NEW_JPEG_INCLUDE", ROOT / "tests/mock")
+    exe = directory / "mjpeg_blocks"
+    subprocess.run(
+        [
+            "c++",
+            "-std=c++17",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-O2",
+            "-DUSE_LVGL_MEDIA_MJPEG",
+            f"-I{directory}",
+            f"-I{code}",
+            f"-I{jpeg}",
+            code / "clip_decoder.cpp",
+            ROOT / "tests/mjpeg_blocks.cpp",
+            "-o",
+            exe,
+        ],
+        check=True,
+    )
+    subprocess.run([exe], check=True)
 
 
 def check_streams(directory):
@@ -165,5 +196,6 @@ if __name__ == "__main__":
         directory = Path(temp)
         check_geometry(directory)
         check_streams(directory)
+        check_mjpeg_blocks(directory)
         check_codegen(directory)
     print("All checks passed.")

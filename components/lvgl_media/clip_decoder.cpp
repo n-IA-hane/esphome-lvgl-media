@@ -105,15 +105,32 @@ bool ClipDecoder::paint_mjpeg_(const uint8_t *p, size_t offset, uint8_t *canvas,
       static_cast<size_t>(capacity) > scratch_size() - 15 ||
       jpeg_dec_get_process_count(handle, &blocks) != JPEG_ERR_OK || blocks <= 0 || blocks > height_)
     return false;
-  io.outbuf = reinterpret_cast<uint8_t *>((reinterpret_cast<uintptr_t>(scratch) + 15u) & ~uintptr_t(15));
+  auto *stripe = reinterpret_cast<uint8_t *>((reinterpret_cast<uintptr_t>(scratch) + 15u) & ~uintptr_t(15));
   const size_t row_bytes = 2u * width_;
+  // MJPEG widths are multiples of eight, so packed RGB565 rows preserve 16-byte alignment.
+  const bool aligned = stride == row_bytes && (reinterpret_cast<uintptr_t>(canvas) & 15u) == 0;
   size_t y = 0;
   for (int i = 0; i < blocks; i++) {
+    if (y >= height_) return false;
+    const size_t remaining = height_ - y;
+    uint8_t *dst = canvas + y * stride;
+    // The last block can touch a full stripe even when only eight rows remain.
+    const bool direct = aligned && static_cast<size_t>(capacity) <= remaining * row_bytes;
+    io.outbuf = direct ? dst : stripe;
     if (jpeg_dec_process(handle, &io) != JPEG_ERR_OK || io.out_size <= 0 || io.out_size > capacity ||
         io.out_size % row_bytes != 0)
       return false;
-    for (size_t pos = 0; pos < static_cast<size_t>(io.out_size) && y < height_; pos += row_bytes, y++)
-      std::memcpy(canvas + y * stride, io.outbuf + pos, row_bytes);
+    size_t rows = static_cast<size_t>(io.out_size) / row_bytes;
+    if (rows > remaining) rows = remaining;
+    if (!direct) {
+      if (stride == row_bytes) {
+        std::memcpy(dst, stripe, rows * row_bytes);
+      } else {
+        for (size_t j = 0; j < rows; j++)
+          std::memcpy(dst + j * stride, stripe + j * row_bytes, row_bytes);
+      }
+    }
+    y += rows;
   }
   return y == height_;
 }
