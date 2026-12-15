@@ -1,5 +1,7 @@
 # LVGL Media for ESPHome
 
+![n-IA-hane forces an oversized stack of animation frames into an ESP32 while Raven watches from the display. "Fit, damn you."](docs/images/lvgl-media-overview.png)
+
 Play a GIF, a short video or a still image in an ESPHome LVGL layout. The build host prepares each clip and embeds it in flash. Playback works offline. An LVGL image holds the current frame while the player decodes the next one into the same canvas.
 
 ## Add a player
@@ -37,7 +39,25 @@ The component uses ESPHome's LVGL widget registry. Configuration and source gene
 | `lgif` (default) | GIF, animated WebP, APNG, still images | LZW-compressed RGB565 palettes and changed rectangles |
 | `mjpeg` | Constant-rate MP4 or a single still image | Independent baseline JPEG frames in an indexed LJP1 clip |
 
-MJPEG targets ESP32 with ESP-IDF and pulls in `espressif/esp_new_jpeg` 1.0.2. It uses the library's software block decoder, including its SIMD implementation on ESP32-S3. No audio track is embedded. Only the decoders selected by the configured assets are compiled. To keep an MJPEG build small, use the same encoding for status icons.
+MJPEG targets ESP32 with ESP-IDF. ESP32-S3 uses the SIMD block decoder in
+`espressif/esp_new_jpeg` 1.0.2. ESP32-P4 can decode 4:2:0 JPEG frames directly
+into the LVGL canvas with its hardware peripheral. Both platforms use the same
+clip format. The build includes only the selected formats and omits audio.
+
+### ESP32-P4 and video calls
+
+Hardware decoding is automatic. A standalone player opens one decoder for
+the application. With the [P4 JPEG video renderer](https://github.com/n-IA-hane/esphome-video-renderer),
+the player borrows its decoder between sessions. A video session has priority
+from preparation until the receive worker releases its last frame. Older
+renderers without sharing support, an unavailable decoder, unsupported JPEG
+sampling or a failed hardware transaction select the software path.
+
+Sharing the decoder and stopping an animation are separate decisions. For a
+custom interface, call `lvgl.clip_player.stop` when leaving the avatar page
+and `lvgl.clip_player.play` on return. A lazy player releases its canvas and
+compressed input buffer on stop. Pause keeps the last image on screen.
+
 
 ```yaml
 lvgl_media:
@@ -93,7 +113,11 @@ Both `file` and `preencoded` accept a local path or an HTTP(S) URL. ESPHome down
 
 A player needs roughly `width × height × 2` bytes for its RGB565 canvas. A 240×240 canvas takes 115,200 bytes and a 360×360 canvas takes 259,200 bytes, before alignment and LVGL overhead. Reuse a player across states when possible. For several pages, use `lazy: true` with `auto_start: false` to delay allocation until playback. In lazy mode `stop` clears the image and releases the canvas and timer while retaining the source. Hiding or pausing retains the canvas.
 
-Players share a scratch buffer that grows to the largest decoded format. LGIF uses 16 KiB. MJPEG reserves up to 16 rows of RGB565 plus alignment. Budget separately for the JPEG library, LVGL display buffers, the rest of the application and OTA space. The generation log reports compressed clip sizes. Actual frame rate depends on the processor, display bus and other workloads.
+On P4, round each canvas dimension up to a multiple of 16 for DMA. A 400×400
+avatar needs 320,000 bytes for the canvas and one staging buffer as large as
+the clip's largest compressed JPEG. The player reuses both across frames.
+
+Software decoders share a scratch buffer that grows to the largest decoded format. LGIF uses 16 KiB. MJPEG reserves up to 16 rows of RGB565 plus alignment. Budget separately for the JPEG library, LVGL display buffers, the rest of the application and OTA space. The generation log reports compressed clip sizes. Actual frame rate depends on the processor, display bus and other workloads.
 
 ## Frame timing and memory traffic
 
