@@ -1,0 +1,50 @@
+# Display-only example. Verify the panel pins before flashing.
+esphome:
+  name: media-demo
+  on_boot:
+    priority: -100
+    then:
+      - lvgl.clip_player.play: player
+
+esp32:
+  board: esp32-s3-devkitc-1
+  framework:
+    type: esp-idf
+
+psram:
+  mode: octal
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [lvgl_media]
+
+lvgl_media:
+  - id: scene
+    file: scene.gif
+    resize: 240x240
+    crop: circle
+
+spi:
+  clk_pin: GPIO4
+  mosi_pin: GPIO2
+
+display:
+  - platform: mipi_spi
+    model: GC9A01A
+    cs_pin: GPIO5
+    dc_pin: GPIO47
+    reset_pin: GPIO38
+    auto_clear_enabled: false
+    update_interval: never
+
+lvgl:
+  widgets:
+    - clip_player:
+        id: player
+        src: scene
+        auto_start: false
+        lazy: true
+        align: CENTER
+        mode: loop
