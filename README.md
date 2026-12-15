@@ -29,12 +29,7 @@ We decoded the same 16 source frames twice per decoder at 400×400.
 
 ¹ Estimated share of one core during continuous playback, using the measured CPU time × 10 frames per second. Elapsed time includes waiting for the decoder. All columns exclude LVGL redraws and display transfers. [How we measured](#how-we-measured).
 
-At 10 fps, hardware MJPEG would free about **259 ms of CPU time every
-second** compared with LGIF on this clip. That leaves more time for touch
-input, audio and other tasks. On battery-powered devices, longer idle
-periods can also save energy if the CPU enters a low-power state. We
-did not measure power draw. Battery life also depends on the display, radio
-and other active hardware.
+At 10 fps, hardware MJPEG would free up about **259 ms of CPU time every second** compared with LGIF on this clip. That leaves more time for audio and touch input. A little extra idle time could help your battery, too.
 
 ### Flash for the same 16 frames
 
