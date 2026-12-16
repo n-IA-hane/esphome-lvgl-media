@@ -5,7 +5,7 @@
 #include <cstdint>
 
 enum jpeg_error_t { JPEG_ERR_OK, JPEG_ERR_FAIL };
-enum jpeg_pixel_format_t { JPEG_PIXEL_FORMAT_RGB565_LE = 1 };
+enum jpeg_pixel_format_t { JPEG_PIXEL_FORMAT_RGB565_LE = 1, JPEG_PIXEL_FORMAT_RGB565_BE = 2 };
 using jpeg_dec_handle_t = void *;
 struct jpeg_dec_config_t {
   jpeg_pixel_format_t output_type;

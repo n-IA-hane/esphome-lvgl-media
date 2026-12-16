@@ -77,9 +77,16 @@ void ClipPlayer::set_src(const MediaClip *animation) {
   this->warned_ = false;
   if (this->lazy_ && !this->playing_ && this->canvas_ == nullptr) return;
 
+  auto format = LV_COLOR_FORMAT_RGB565;
+#if defined(USE_LVGL_MEDIA_MJPEG) && defined(CONFIG_IDF_TARGET_ESP32S3) && LV_DRAW_SW_SUPPORT_RGB565_SWAPPED
+  // Ask the S3 JPEG converter for the display byte order so LVGL can copy
+  // opaque rows directly. GIF deltas continue to use native RGB565.
+  if (next.is_mjpeg() && lv_display_get_color_format(lv_obj_get_display(this->obj)) == LV_COLOR_FORMAT_RGB565_SWAPPED)
+    format = LV_COLOR_FORMAT_RGB565_SWAPPED;
+#endif
   // Pause any old timer before changing source or releasing the canvas.
   if (this->timer_ != nullptr) lv_timer_pause(this->timer_);
-  if (this->canvas_ == nullptr ||
+  if (this->canvas_ == nullptr || this->canvas_->header.cf != format ||
 #ifdef USE_LVGL_MEDIA_P4_JPEG
       (next.is_mjpeg() && animation->data != this->decoder_.data()) ||
       next.is_mjpeg() != this->decoder_.is_mjpeg() ||
@@ -93,7 +100,7 @@ void ClipPlayer::set_src(const MediaClip *animation) {
     this->canvas_ = this->jpeg_.create(next);
     if (!this->canvas_)
 #endif
-      this->canvas_ = lv_draw_buf_create(next.width(), next.height(), LV_COLOR_FORMAT_RGB565, LV_STRIDE_AUTO);
+      this->canvas_ = lv_draw_buf_create(next.width(), next.height(), format, LV_STRIDE_AUTO);
     if (this->canvas_ == nullptr) {
       ESP_LOGE(TAG, "No memory for a %ux%u animation", next.width(), next.height());
       this->playing_ = false;
@@ -192,7 +199,8 @@ bool ClipPlayer::show_(uint16_t entry) {
       this->pause();
       return false;
     }
-    if (!this->decoder_.paint(entry, this->canvas_->data, this->canvas_->header.stride, tables)) {
+    if (!this->decoder_.paint(entry, this->canvas_->data, this->canvas_->header.stride, tables,
+                              this->canvas_->header.cf == LV_COLOR_FORMAT_RGB565_SWAPPED)) {
       ESP_LOGE(TAG, "Frame %u is damaged; stopping", entry);
       this->pause();
       return false;

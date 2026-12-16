@@ -85,12 +85,14 @@ bool ClipDecoder::repeats_previous(uint16_t entry) const {
 #endif
 }
 
-bool ClipDecoder::paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const {
+bool ClipDecoder::paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch,
+                        bool swapped) const {
   if (!this->is_open() || !canvas || !scratch || stride < 2u * width_ || stride > SIZE_MAX / height_) return false;
 #ifdef USE_LVGL_MEDIA_MJPEG
-  if (is_mjpeg()) return paint_mjpeg_(entry, canvas, stride, scratch);
+  if (is_mjpeg()) return paint_mjpeg_(entry, canvas, stride, scratch, swapped);
 #endif
 #ifdef USE_LVGL_MEDIA_LGIF
+  if (swapped) return false;  // GIF deltas use native RGB565.
   const auto *p = frame_(entry);
   return p && paint_lgif_(p, p - data_, canvas, stride, scratch);
 #else
@@ -109,12 +111,13 @@ const uint8_t *ClipDecoder::jpeg_frame(uint16_t entry, uint32_t &length) const {
   return p + 4;
 }
 
-bool ClipDecoder::paint_mjpeg_(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const {
+bool ClipDecoder::paint_mjpeg_(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch,
+                              bool swapped) const {
   uint32_t length;
   const auto *jpeg = jpeg_frame(entry, length);
   if (!jpeg) return false;
   jpeg_dec_config_t cfg{};
-  cfg.output_type = JPEG_PIXEL_FORMAT_RGB565_LE;
+  cfg.output_type = swapped ? JPEG_PIXEL_FORMAT_RGB565_BE : JPEG_PIXEL_FORMAT_RGB565_LE;
   cfg.block_enable = true;
   jpeg_dec_handle_t handle = nullptr;
   if (jpeg_dec_open(&cfg, &handle) != JPEG_ERR_OK) return false;

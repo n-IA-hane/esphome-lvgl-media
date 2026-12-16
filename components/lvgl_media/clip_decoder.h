@@ -42,7 +42,7 @@ class ClipDecoder {
   // Paint one entry. Entries must be painted in order, except that entry 0 may
   // follow any entry. `stride` is the canvas row length in bytes and `scratch`
   // must hold scratch_size() bytes. Returns false on corrupt data.
-  bool paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const;
+  bool paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch, bool swapped = false) const;
 
 #ifdef USE_LVGL_MEDIA_MJPEG
   const uint8_t *data() const { return this->data_; }
@@ -56,7 +56,7 @@ class ClipDecoder {
   bool paint_lgif_(const uint8_t *, size_t, uint8_t *, size_t, uint8_t *) const;
 #endif
 #ifdef USE_LVGL_MEDIA_MJPEG
-  bool paint_mjpeg_(uint16_t, uint8_t *, size_t, uint8_t *) const;
+  bool paint_mjpeg_(uint16_t, uint8_t *, size_t, uint8_t *, bool swapped) const;
 #endif
   const uint8_t *data_{nullptr};
   size_t size_{0};

@@ -29,9 +29,10 @@ struct Fixture {
   int row, direct, copied, opened;
 };
 static Fixture f;
+static bool swapped;
 
 jpeg_error_t jpeg_dec_open(jpeg_dec_config_t *cfg, jpeg_dec_handle_t *handle) {
-  assert(cfg->block_enable && cfg->output_type == JPEG_PIXEL_FORMAT_RGB565_LE);
+  assert(cfg->block_enable && cfg->output_type == (swapped ? JPEG_PIXEL_FORMAT_RGB565_BE : JPEG_PIXEL_FORMAT_RGB565_LE));
   *handle = &f;
   f.opened++;
   return JPEG_ERR_OK;
@@ -100,7 +101,7 @@ void run(int width, int height, int lines, unsigned offset, unsigned padding, bo
   auto *scratch = aligned(tmp.data()) + GUARD + offset;
   assert((uintptr_t(canvas) & 15u) == offset);
   f = {width, height, lines, fault, short_tail, canvas, aligned(scratch), 0, 0, 0, 0};
-  assert(decoder.paint(0, canvas, stride, scratch) == (fault == NONE));
+  assert(decoder.paint(0, canvas, stride, scratch, swapped) == (fault == NONE));
   assert(f.opened == 0);
   guard(mem.data(), canvas - mem.data());
   guard(canvas + size, GUARD);
@@ -144,5 +145,8 @@ int main() {
   for (Fault fault :
        {OVERSIZE_BUFFER, EXTRA_BLOCK, MISSING_BLOCK, OVERSIZE_OUTPUT, PARTIAL_ROW, NO_OUTPUT, FAILED_PROCESS})
     run(360, 360, 16, 0, 0, true, fault);
+  swapped = true;
+  run(360, 360, 16, 0, 0, false);
+  run(240, 240, 16, 1, 2, true);
   printf("%u guard checks passed\n", runs);
 }

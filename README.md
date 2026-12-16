@@ -114,7 +114,16 @@ Check the pins and backlight settings before flashing it.
 | `mjpeg` | Constant-rate MP4 or a single still image | Independent baseline JPEG frames in an indexed LJP1 clip |
 
 MJPEG targets ESP32 with ESP-IDF. ESP32-S3 uses the SIMD block decoder in
-`espressif/esp_new_jpeg` 1.0.2. ESP32-P4 can decode 4:2:0 JPEG frames directly
+`espressif/esp_new_jpeg` 1.0.2. On displays using swapped RGB565, the S3
+decoder writes pixels in display order. LVGL can copy opaque rows directly
+without swapping each pair of bytes again.
+
+On the Waveshare S3 LCD V2, playing the same 360×360 animation at 8 fps
+reduced the share of core 1 cycles outside idle wait from **59.75% to 52.75%**.
+These are whole-core medians from five 4.7-second hardware counter samples
+during motion. Core 0 stayed close to 45% in both runs.
+
+ESP32-P4 can decode 4:2:0 JPEG frames directly
 into the LVGL canvas with its hardware peripheral. Both platforms use the same
 clip format. The build includes only the selected formats and omits audio.
 
