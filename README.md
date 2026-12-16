@@ -50,6 +50,7 @@ player code. Actual savings depend on the artwork and compression settings.
 
 ## Play your first MJPEG clip with standard ESPHome
 
+For **stable release 2026.12.1**, use ESPHome 2026.12.0 as the reference builder.
 Use this YAML in **ESPHome Device Builder in Home Assistant** or with the
 ESPHome CLI. Start with an ESP32-S3 or ESP32-P4 running ESP-IDF and a working
 LVGL display. No extra software or local media files are needed.
@@ -64,12 +65,12 @@ display in a 160×160 loop.
 
 ```yaml
 external_components:
-  - source: github://n-IA-hane/esphome-lvgl-media@dev
+  - source: github://n-IA-hane/esphome-lvgl-media@main
     components: [lvgl_media]
 
 lvgl_media:
   - id: scene
-    preencoded: https://raw.githubusercontent.com/n-IA-hane/esphome-lvgl-media/dev/examples/orbit.ljp
+    preencoded: https://raw.githubusercontent.com/n-IA-hane/esphome-lvgl-media/main/examples/orbit.ljp
     encoding: mjpeg
     # Optional. Verify that the downloaded clip matches this exact file.
     sha256: "a8ef6aaacb67762ac085875683123a6a9fde5712a7294bcb271820593fb229ae"
@@ -269,4 +270,4 @@ time includes waiting for the peripheral. These measurements apply to the P4 and
 
 ## Check locally
 
-We checked source generation with ESPHome 2026.12.0b4, which includes Pillow. To run the developer tests, use `python tests/check_media.py` with ESPHome and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop, frame scheduling and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.
+Use ESPHome 2026.12.0 with Pillow for source generation. To run the developer tests, use `python tests/check_media.py` with ESPHome and a C++17 compiler available. The tests generate small fixtures, compare decoded RGB565 pixels, check crop, frame scheduling and stream validation and run ESPHome source generation for each decoder selection. They do not build firmware or measure device playback.
