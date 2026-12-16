@@ -70,6 +70,21 @@ const uint8_t *ClipDecoder::frame_(uint16_t entry) const {
   return this->data_ + offset;
 }
 
+bool ClipDecoder::repeats_previous(uint16_t entry) const {
+  if (entry == 0) return false;
+  const auto *frame = frame_(entry);
+  if (!frame) return false;
+#ifdef USE_LVGL_MEDIA_MJPEG
+  if (is_mjpeg()) return frame == frame_(entry - 1);
+#endif
+#ifdef USE_LVGL_MEDIA_LGIF
+  // Empty LGIF deltas have zero width, height and payload size.
+  return read32(frame + 4) == 0 && read32(frame + 12) == 0;
+#else
+  return false;
+#endif
+}
+
 bool ClipDecoder::paint(uint16_t entry, uint8_t *canvas, size_t stride, uint8_t *scratch) const {
   if (!this->is_open() || !canvas || !scratch || stride < 2u * width_ || stride > SIZE_MAX / height_) return false;
 #ifdef USE_LVGL_MEDIA_MJPEG

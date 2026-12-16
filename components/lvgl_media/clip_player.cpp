@@ -229,7 +229,13 @@ void ClipPlayer::tick_() {
   const uint32_t started = lv_tick_get();
   const uint32_t late = started - this->next_tick_;
   if (this->entry_ < last) {
-    if (this->show_(this->entry_ + 1)) this->schedule_(this->entry_, lv_tick_get() - started, late);
+    const uint16_t next = this->entry_ + 1;
+    if (this->frame_valid_ && this->decoder_.repeats_previous(next)) {
+      this->entry_ = next;
+    } else if (!this->show_(next)) {
+      return;
+    }
+    this->schedule_(next, lv_tick_get() - started, late);
     return;
   }
 

@@ -20,7 +20,10 @@ int main(int argc, char **argv) {
     std::vector<uint8_t> bitmap(stride * decoder.height(), 0xaa);
     assert(!decoder.paint(0, bitmap.data(), row - 1, scratch));
     for (uint16_t entry = 0; entry < decoder.total_frames(); ++entry) {
-      assert(decoder.paint(entry, bitmap.data(), stride, scratch));
+      // The fixture holds the same image on the way out and back.
+      assert(decoder.repeats_previous(entry) == (entry == 2 || entry == 5));
+      if (padding || !decoder.repeats_previous(entry))
+        assert(decoder.paint(entry, bitmap.data(), stride, scratch));
       for (size_t start = 0; start < bitmap.size(); start += stride) {
         std::fwrite(bitmap.data() + start, 1, row, stdout);
         for (size_t k = row; k < stride; ++k)

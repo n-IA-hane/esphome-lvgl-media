@@ -36,6 +36,8 @@ class ClipDecoder {
   uint16_t total_frames() const { return this->total_frames_; }
   bool has_reverse() const { return this->total_frames_ > this->forward_frames_; }
   uint16_t delay_ms(uint16_t entry) const;
+  // Only valid during sequential playback with entry - 1 already on the canvas.
+  bool repeats_previous(uint16_t entry) const;
 
   // Paint one entry. Entries must be painted in order, except that entry 0 may
   // follow any entry. `stride` is the canvas row length in bytes and `scratch`

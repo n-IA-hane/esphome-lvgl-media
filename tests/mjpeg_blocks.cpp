@@ -118,7 +118,23 @@ void run(int width, int height, int lines, unsigned offset, unsigned padding, bo
   }
   ++runs;
 }
+void check_repeated_frame() {
+  const uint8_t clip[] = {
+      'L', 'J', 'P', '1', 1, 0, 8, 0, 8, 0, 3, 0, 3, 0,
+      32, 0, 0, 0, 125, 0, 32, 0, 0, 0, 90, 0, 48, 0, 0, 0, 100, 0,
+      12, 0, 0, 0, 0xff, 0xd8, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xd9,
+      12, 0, 0, 0, 0xff, 0xd8, 1, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xd9,
+  };
+  ClipDecoder decoder;
+  assert(decoder.open(clip, sizeof clip));
+  assert(!decoder.repeats_previous(0));
+  assert(decoder.repeats_previous(1) && decoder.delay_ms(1) == 90);
+  assert(!decoder.repeats_previous(2));
+  assert(!decoder.repeats_previous(3));
+}
+
 int main() {
+  check_repeated_frame();
   for (int side : {8, 24, 240, 360, 512}) {
     for (int lines : {8, 16})
       for (unsigned off = 0; off < 16; off++)

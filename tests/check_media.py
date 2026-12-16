@@ -186,6 +186,10 @@ def check_streams(directory):
         with Image.open(io.BytesIO(clip.data[offset + 4 :])) as image:
             assert image.convert("L").getextrema() == bounds
     jpeg = mjpeg.pack(frames, 8, 75, True)
+    entries = [struct.unpack_from("<IH", jpeg, 14 + i * 6) for i in range(6)]
+    assert [delay for _, delay in entries] == [125] * 6
+    first, second, third, fourth, back1, back2 = [offset for offset, _ in entries]
+    assert first < second == third < fourth and back1 == back2 == second
     (directory / "scene.ljp").write_bytes(jpeg)
     for data, encoding in [(lgif, "lgif"), (jpeg, "mjpeg")]:
         clip = inspect_clip(data, encoding)

@@ -128,6 +128,7 @@ def pack(images, fps, quality, reverse, *, p4_video_range=False):
     offset = len(data) + len(ids) * TABLE_ENTRY.size
     offsets = []
     body = bytearray()
+    previous = None
     for im in images:
         if p4_video_range:
             im = im.convert("YCbCr").point(_VIDEO_LEVELS)
@@ -141,6 +142,11 @@ def pack(images, fps, quality, reverse, *, p4_video_range=False):
             progressive=False,
         )
         b = buf.getvalue()
+        # Keep each delay and play index, sharing consecutive identical images.
+        if b == previous:
+            offsets.append(offsets[-1])
+            continue
+        previous = b
         offsets.append(offset + len(body))
         body.extend(struct.pack("<I", len(b)))
         body.extend(b)
@@ -168,7 +174,7 @@ def convert(
         raise ValueError("MJPEG requires resize with dimensions 8..512 divisible by 8")
     with path.open("rb") as fp:
         source = hashlib.file_digest(fp, "sha256").hexdigest()
-    opts = ("LJP1.2", pillow_version, source, size, fps, quality, tail, blend, reverse)
+    opts = ("LJP1.3", pillow_version, source, size, fps, quality, tail, blend, reverse)
     if p4_video_range:
         opts += ("p4-bt601-video-v1",)
     if crop is not None:
