@@ -1,3 +1,8 @@
+# From https://github.com/n-IA-hane/esphome-lvgl-media
+# If my work has helped you, please consider a donation.
+# Your support helps me maintain this project and build new ones.
+# https://github.com/sponsors/n-IA-hane
+
 """LGIF and indexed Motion JPEG clips for LVGL.
 
 Top level ``lvgl_media:`` entries convert an animated image at build time into a
