@@ -185,6 +185,19 @@ def check_streams(directory):
         offset = struct.unpack_from("<I", clip.data, 14)[0]
         with Image.open(io.BytesIO(clip.data[offset + 4 :])) as image:
             assert image.convert("L").getextrema() == bounds
+    # Pre-encoded clips may store a returning image twice, even on the forward pass.
+    raw = mjpeg.pack([frames[0], frames[1], frames[0]], 7, 75, True)
+    source = inspect_clip(raw, "mjpeg")
+    compact = media.compact_jpegs(source)
+    assert len(compact) < len(raw)
+    restored = inspect_clip(compact, "mjpeg")
+    assert media.compact_jpegs(restored) is compact
+    for i in range(source.entries):
+        def sample(data):
+            offset, delay = struct.unpack_from("<IH", data, 14 + i * 6)
+            size = struct.unpack_from("<I", data, offset)[0]
+            return delay, data[offset + 4 : offset + 4 + size]
+        assert sample(raw) == sample(compact)
     jpeg = mjpeg.pack(frames, 8, 75, True)
     entries = [struct.unpack_from("<IH", jpeg, 14 + i * 6) for i in range(6)]
     assert [delay for _, delay in entries] == [125] * 6

@@ -108,3 +108,27 @@ def inspect_clip(data, encoding):
     if end != len(data):
         raise ValueError("unexpected data at end of clip")
     return Animation(data, width, height, frames, entries, keys, duration)
+
+
+def compact_jpegs(clip: Animation) -> bytes:
+    """Share identical JPEG payloads in a validated clip, preserving every delay."""
+    data = clip.data
+    table_end = HEADER.size + clip.entries * TABLE_ENTRY.size
+    raw = memoryview(data)
+    offsets = {}
+    index = []
+    end = table_end
+    for pos in range(HEADER.size, table_end, TABLE_ENTRY.size):
+        offset, delay = TABLE_ENTRY.unpack_from(data, pos)
+        size = 4 + struct.unpack_from("<I", data, offset)[0]
+        frame = raw[offset : offset + size]
+        if frame not in offsets:
+            offsets[frame] = end
+            end += size
+        index.append((offsets[frame], delay))
+    if end == len(data):
+        return data
+    table = bytearray(raw[:table_end])
+    for i, entry in enumerate(index):
+        TABLE_ENTRY.pack_into(table, HEADER.size + i * TABLE_ENTRY.size, *entry)
+    return b"".join([table, *offsets])

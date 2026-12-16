@@ -46,7 +46,7 @@ from esphome.const import (
 from esphome.core import CORE
 
 from . import encoder
-from .stream import inspect_clip
+from .stream import compact_jpegs, inspect_clip
 
 try:
     # ESPHome up to 2026.11: LVGL builds its actions with its own class.
@@ -398,6 +398,8 @@ async def to_code(config):
     else:
         cg.add_define("USE_LVGL_MEDIA_LGIF")
     animation = _convert(config, ping_pong)
+    if config["encoding"] == "mjpeg":
+        animation.data = compact_jpegs(animation)
     _LOGGER.info(
         "%s: %dx%d, %d frames%s, %.1f s, %d kB in flash (%d kB as raw RGB565 frames)",
         animation_id,
